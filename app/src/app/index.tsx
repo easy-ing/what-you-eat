@@ -3,7 +3,8 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { api, API_URL, ApiError, type Alert, type Meal, type Settings } from "@/lib/api";
+import { api, ApiError, type Alert, type Meal, type Settings } from "@/lib/api";
+import { MealPhoto } from "@/lib/meal-photo";
 import { useToken } from "@/lib/session";
 import { Button, colors, formatTime } from "@/lib/ui";
 
@@ -136,8 +137,8 @@ export default function Home() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
             {todayMeals.map((m) => (
               <Pressable key={m.id} onPress={() => setDetail(m)} style={{ alignItems: "center", gap: 4 }}>
-                <Image
-                  source={{ uri: `${API_URL}${m.photoUrl}` }}
+                <MealPhoto
+                  meal={m}
                   style={[styles.thumb, m.verdict === "violation" && { borderColor: colors.danger, borderWidth: 3 }]}
                 />
                 <Text style={[styles.thumbLabel, m.verdict === "violation" && { color: colors.danger }]}>
@@ -183,7 +184,7 @@ export default function Home() {
       <Modal visible={!!detail} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setDetail(null)}>
         {detail && (
           <View style={styles.sheet}>
-            <Image source={{ uri: `${API_URL}${detail.photoUrl}` }} style={styles.preview} />
+            <MealPhoto meal={detail} style={styles.preview} />
             <ResultView meal={detail} onClose={() => setDetail(null)} />
           </View>
         )}

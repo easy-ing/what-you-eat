@@ -23,7 +23,6 @@ app.use((req, res, next) => {
   if (req.method === "OPTIONS") return res.sendStatus(204);
   next();
 });
-app.use("/uploads", express.static(UPLOAD_DIR));
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024 } });
 
@@ -209,7 +208,7 @@ type MealRow = {
 function toMeal(m: MealRow) {
   return {
     id: m.id,
-    photoUrl: `/uploads/${m.photo_path}`,
+    photoUrl: `/meals/${m.id}/photo`,
     note: m.note,
     foods: JSON.parse(m.foods) as string[],
     description: m.description,
@@ -229,6 +228,17 @@ app.get("/meals", auth, (req, res) => {
     .prepare("SELECT * FROM meals WHERE user_id = ? ORDER BY created_at DESC LIMIT 100")
     .all((req as AuthedRequest).user.id) as MealRow[];
   res.json(rows.map(toMeal));
+});
+
+// 사진은 올린 본인만 볼 수 있다. 남의 사진은 있는지조차 알 수 없게 똑같이 404
+app.get("/meals/:id/photo", auth, (req, res) => {
+  const row = db
+    .prepare("SELECT photo_path FROM meals WHERE id = ? AND user_id = ?")
+    .get(req.params.id, (req as AuthedRequest).user.id) as { photo_path: string } | undefined;
+  if (!row) return res.status(404).json({ error: "사진을 찾을 수 없어요" });
+  res.sendFile(row.photo_path, { root: UPLOAD_DIR, cacheControl: false, headers: { "Cache-Control": "private, no-cache" } }, (err) => {
+    if (err && !res.headersSent) res.status(404).json({ error: "사진을 찾을 수 없어요" });
+  });
 });
 
 app.get("/alerts", auth, (req, res) => {
