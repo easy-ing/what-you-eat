@@ -1,9 +1,4 @@
-try {
-  process.loadEnvFile();
-} catch {
-  /* .env 없으면 무시 */
-}
-
+import "./env.js";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -154,9 +149,10 @@ app.post("/meals", auth, upload.single("photo"), async (req, res) => {
   if (!settings) return res.status(400).json({ error: "먼저 설정을 저장해 주세요" });
   const note = typeof req.body?.note === "string" ? req.body.note.slice(0, 200) : undefined;
 
+  const now = Date.now(); // 판정에 쓴 시각과 기록 시각을 같게
   let analysis;
   try {
-    analysis = await analyzeMeal(file.buffer, file.mimetype as MediaType, settings.rules, note);
+    analysis = await analyzeMeal(file.buffer, file.mimetype as MediaType, settings.rules, note, now);
   } catch (err) {
     console.error("[AI 판정 오류]", err);
     return res.status(502).json({ error: "AI 판정 중 오류가 났어요. 다시 시도해 주세요" });
@@ -171,7 +167,6 @@ app.post("/meals", auth, upload.single("photo"), async (req, res) => {
   const filename = `${crypto.randomUUID()}.${ext}`;
   fs.writeFileSync(path.join(UPLOAD_DIR, filename), file.buffer);
 
-  const now = Date.now();
   const { lastInsertRowid } = db
     .prepare(
       `INSERT INTO meals (user_id, photo_path, note, foods, description, calories, verdict, reason, created_at)

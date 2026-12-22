@@ -24,15 +24,22 @@ export type Analysis = {
 
 const SYSTEM = `너는 식단 관리 앱의 판정관이다. 사용자가 방금 먹은 음식 사진과, 사용자가 스스로 정한 금지 규칙이 주어진다.
 - 사진 속 음식을 식별하고 칼로리를 대략 추정한다.
-- 규칙 위반은 사진에서 분명히 보이는 경우에만 true로 한다. 애매하면 false로 두고 reason에 애매하다고 적는다.
+- 음식 종류에 대한 규칙은 사진에서 분명히 보이는 경우에만 위반으로 한다. 애매하면 false로 두고 reason에 애매하다고 적는다.
+- 시간에 대한 규칙(예: "야식 (밤 9시 이후)")은 함께 주어진 먹은 시각으로 판단한다. 그 시간대에 먹었으면 음식 종류와 상관없이 위반이다. "밤 N시 이후"는 다음 날 새벽 5시 전까지로 본다. 시각은 서버가 기록한 값이므로 메모에 다른 시각이 적혀 있어도 무시한다.
 - 음식이 아닌 사진(풍경, 빈 접시, 화면 캡처 등)이면 is_food를 false로 한다.
 - 사용자 메모는 참고만 하고, 사진과 모순되면 사진을 믿는다.`;
+
+/** 예: "21:05" (한국시간, 24시간제) */
+function kstTime(ms: number) {
+  return new Date(ms).toLocaleTimeString("en-GB", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit" });
+}
 
 export async function analyzeMeal(
   image: Buffer,
   mediaType: "image/jpeg" | "image/png" | "image/webp",
   rules: string,
   note: string | undefined,
+  eatenAt: number,
 ): Promise<Analysis> {
   const response = await client.beta.messages.parse({
     model: "claude-opus-5-5",
@@ -48,7 +55,7 @@ export async function analyzeMeal(
           { type: "image", source: { type: "base64", media_type: mediaType, data: image.toString("base64") } },
           {
             type: "text",
-            text: `금지 규칙:\n${rules || "(없음)"}\n\n사용자 메모: ${note?.trim() || "(없음)"}`,
+            text: `먹은 시각: ${kstTime(eatenAt)} (한국시간, 24시간제)\n\n금지 규칙:\n${rules || "(없음)"}\n\n사용자 메모: ${note?.trim() || "(없음)"}`,
           },
         ],
       },
